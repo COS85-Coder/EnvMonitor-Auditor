@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f4f57">
 <meta name="description" content="环境监测报告批量修约与自查助手：离线批量修约、未检出规则、国标限值达标判定与报出前自查。">
-<title>环境监测报告批量修约与自查助手 v1.1</title>
+<title>环境监测报告批量修约与自查助手 v1.2</title>
 <!--__PWA_HEAD__-->
 <style>
 /*__INLINE_CSS__*/
@@ -17,7 +17,7 @@
     <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 5c-1 0-9 12-9 20a9 9 0 0 0 18 0C33 17 25 5 24 5z" fill="#0f6e74"/><path d="M19 26a5 5 0 0 0 5 5" stroke="#bfe6e6" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M14 39h20" stroke="#1f3142" stroke-width="3" stroke-linecap="round"/><path d="M28.5 17.5l3 3 6-6.5" stroke="#f2b33d" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <div>
       <h1>环境监测报告批量修约与自查助手</h1>
-      <div class="sub">EnvMonitor Auditor v1.1 · 批量修约 · 未检出规则 · 标准限值判定 · 报出前自查 · 室内空气（GB/T 18883 / GB 55016）</div>
+      <div class="sub">EnvMonitor Auditor v1.2 · 批量修约 · 未检出规则 · 标准限值判定 · 报出前自查 · 室内空气（GB/T 18883 / GB 55016）</div>
     </div>
     <div class="badges"><span>100% 离线运行</span><span>数据不上传</span><span>电脑 / 手机通用</span><span id="pwaBadge" hidden>可安装到主屏幕</span></div>
   </div>
@@ -34,7 +34,7 @@
   <div class="card no-print">
     <h2><span class="step">1</span>选择标准规则包与修约设置</h2>
     <div class="grid g-settings">
-      <label class="f"><span><b>标准规则包</b></span><select id="packSel"></select></label>
+      <div class="f"><span><b>标准规则包</b></span><select id="packSel"></select><label class="chk auto-chk"><input type="checkbox" id="autoMatchChk" checked> <span>粘贴/导入时自动识别国标</span></label><div class="auto-hint" id="autoHint" role="status" hidden></div></div>
       <label class="f" id="gradeWrap"><span><b id="gradeLabel">目标水质类别</b></span><select id="gradeSel"></select></label>
       <label class="f" id="wbWrap"><span><b>水体类型</b>（总磷湖库限值 / 总氮）</span><select id="wbSel"><option value="river">河流</option><option value="lake">湖、库</option></select></label>
       <label class="f"><span><b>修约规则</b></span><select id="modeSel"><option value="gb8170">GB/T 8170 四舍六入五成双</option><option value="halfup">传统四舍五入</option><option value="trunc">只舍不入</option><option value="ceil">只入不舍（如检出限）</option></select></label>
@@ -146,6 +146,7 @@
     <ul>
       <li><b>GB/T 18883-2022《室内空气质量标准》表1</b>（2023-02-01 实施，代替 GB/T 18883-2002）：用于日常居住/办公室内空气质量评价（封闭 12h，关闭净化器与新风）。甲醛 ≤0.08、苯 ≤0.03、甲苯 ≤0.20、二甲苯 ≤0.20、TVOC ≤0.60、氨 ≤0.20 mg/m³；氡 ≤300 Bq/m³（年平均，参考水平）；PM2.5 ≤0.05、PM10 ≤0.10 mg/m³；CO₂ ≤0.10%；三氯乙烯 ≤0.006、四氯乙烯 ≤0.12 mg/m³；苯并[a]芘 ≤1.0 ng/m³；细菌总数 ≤1500 CFU/m³。</li>
       <li><b>GB 55016-2021《建筑环境通用规范》表5.1.2</b>（与 GB 50325-2020 表6.0.4 一致），Ⅰ类 / Ⅱ类：氡 150 / 150 Bq/m³；甲醛 0.07 / 0.08；氨 0.15 / 0.20；苯 0.06 / 0.09；甲苯 0.15 / 0.20；二甲苯 0.20 / 0.20；TVOC 0.45 / 0.50 mg/m³。第5.1.3条：除氡外，污染物浓度测量值均应为室内测量值扣除室外上风向空气中污染物浓度测量值（本底值）后的测量值；极限值判定采用全数值比较法。</li>
+      <li><b>粘贴/导入时自动识别国标（v1.2 新增）</b>：粘贴或导入 CSV 时，根据监测项目、单位、点位/房间名称以及是否有室外本底值，自动选择最合适的标准规则包，并在规则包下方提示匹配依据；之后可随时手动切换，手动切换不会被覆盖。取消勾选「粘贴/导入时自动识别国标」即可关闭。</li>
       <li><b>HJ/T 167-2004《室内环境空气质量监测技术规范》</b>4.7.6：每次平行采样，测定值之差与平均值比较的相对偏差不得超过 20%。7.1.4：样品浓度低于分析方法最低检出限时，以 1/2 最低检出限参加平均值统计计算。</li>
     </ul>
     <h2 style="margin-top:14px">内置标准条款（已对照标准原文核对）</h2>
@@ -165,7 +166,7 @@
   </div>
 </section>
 </main>
-<footer>环境监测报告批量修约与自查助手 v1.1 · 纯本地运行 · 无任何外部字体、脚本或网络请求</footer>
+<footer>环境监测报告批量修约与自查助手 v1.2 · 纯本地运行 · 无任何外部字体、脚本或网络请求</footer>
 <div class="toast" id="toast" role="status"></div>
 <script>
 /*__INLINE_ENGINE__*/

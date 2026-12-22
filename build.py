@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build 环境监测报告批量修约与自查助手 v1.1.
+"""Build 环境监测报告批量修约与自查助手 v1.2.
 
 Outputs (written to the repository root, which GitHub Pages serves):
   index.html, manifest.webmanifest, sw.js, icon-192.png, icon-512.png
-  dist/环境监测报告批量修约与自查助手_v1.1.html   standalone single file (works from file://)
+  dist/环境监测报告批量修约与自查助手_v1.2.html   standalone single file (works from file://)
 
 Usage: python3 build.py
 """
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 PWA = ROOT  # GitHub Pages serves the repository root
 DIST = ROOT / "dist"
-SINGLE = DIST / "环境监测报告批量修约与自查助手_v1.1.html"
+SINGLE = DIST / "环境监测报告批量修约与自查助手_v1.2.html"
 
 PWA_HEAD = (
     '<link rel="manifest" href="manifest.webmanifest">\n'
@@ -44,8 +44,8 @@ MANIFEST = {
     ],
 }
 
-SW = r"""/* EnvMonitor Auditor v1.1 — offline-first service worker */
-const CACHE = 'envmonitor-auditor-v1.1';
+SW = r"""/* EnvMonitor Auditor v1.2 — offline-first service worker */
+const CACHE = 'envmonitor-auditor-v1.2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

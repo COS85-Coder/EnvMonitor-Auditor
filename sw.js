@@ -1,5 +1,5 @@
-/* EnvMonitor Auditor v1.1 — offline-first service worker */
-const CACHE = 'envmonitor-auditor-v1.1';
+/* EnvMonitor Auditor v1.2 — offline-first service worker */
+const CACHE = 'envmonitor-auditor-v1.2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

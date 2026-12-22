@@ -653,7 +653,7 @@ function audit(rows, pack, options) {
       res.isNd = true;
       res.rounded = formatNd(opt.ndFormat, effDl);
       res.statValue = statValueForNd(opt.ndStatMode, effDl);
-      if (!effDl) { addIssue('ND_DL', rowNo, row, '标记为未检出，但未给出方法检出限', '未检出结果应注明“ND”表示未检出，同时给出方法检出限值（HJ 630-2011 5.6.5.3）'); res.flags.push('ND_DL'); }
+      if (!effDl) { addIssue('ND_DL', rowNo, row, '报 ND（未检出）但未填检出限：HJ 630-2011 要求未检出结果同时给出方法检出限；缺少检出限时无法按 1/2 检出限参与统计，也无法判断检出限是否低于标准限值', '未检出结果应注明“ND”表示未检出，同时给出方法检出限值（HJ 630-2011 5.6.5.3）'); res.flags.push('ND_DL'); }
     }
     res.reported = res.rounded;
 
@@ -766,13 +766,14 @@ function buildRoomSummary(results, rows, pack, opt) {
     });
     var items = io.map(function (key) {
       var rs = byItem[key];
-      var vals = [], exceed = 0, limit = null, limitLabel = rs[0].limitLabel, unit = rs[0].unit;
+      var vals = [], exceed = 0, limit = null, limitLabel = rs[0].limitLabel, unit = rs[0].unit, ndNoDl = 0;
       rs.forEach(function (r) {
         if (r.judgeRaw === '超标') exceed++;
         if (r.isNd) {
           var pv0 = parseValueCell(r.value);
           var dl = parseDec(r.dl) || (pv0.dl || null);
           if (dl) vals.push(opt.ndStatMode === 'zero' ? parseDec('0') : halfDec(dl));
+          else ndNoDl++;
         } else if (r.evalDec && r.judgeRaw !== '无法判定' && r.flags.indexOf('INVALID') < 0) vals.push(r.evalDec);
         if (!limit && r.stdName) { var it = findItem(pack, r.item); if (it) { var L = applicableLimit(pack, it, opt); if (!L.none && L.type === 'max') limit = L.limit; limitLabel = r.limitLabel; } }
       });
@@ -788,16 +789,21 @@ function buildRoomSummary(results, rows, pack, opt) {
           if (fail) { mult = divideDec(subDec(avg, limit), limit, 2); if (mult === '0.00') mult = divideDec(subDec(avg, limit), limit, 4); }
         }
       }
-      return { item: key, n: rs.length, avg: avgText, limitLabel: limitLabel, unit: unit, judge: judge, multiple: mult, exceed: exceed, rate: (exceed * 100 / rs.length).toFixed(1) + '%', ndCount: rs.filter(function (r) { return r.isNd; }).length };
+      if (ndNoDl) { judge = '无法统计'; mult = ''; }
+      return { item: key, ndNoDl: ndNoDl, n: rs.length, avg: avgText, limitLabel: limitLabel, unit: unit, judge: judge, multiple: mult, exceed: exceed, rate: (exceed * 100 / rs.length).toFixed(1) + '%', ndCount: rs.filter(function (r) { return r.isNd; }).length };
     });
     var judgedItems = items.filter(function (x) { return x.judge === '达标' || x.judge === '超标'; });
     var pass = judgedItems.length ? judgedItems.every(function (x) { return x.judge === '达标'; }) : null;
+    var incomplete = items.some(function (x) { return x.ndNoDl > 0; });
+    if (incomplete && pass !== false) pass = null;
     var pts = {}; list.forEach(function (r) { pts[r.point || r.id] = 1; });
-    return { room: room, points: Object.keys(pts), n: list.length, items: items, pass: pass };
+    return { room: room, points: Object.keys(pts), n: list.length, items: items, pass: pass, incomplete: incomplete };
   });
   var judgedRooms = rooms.filter(function (r) { return r.pass !== null; });
   var overall = judgedRooms.length ? (judgedRooms.every(function (r) { return r.pass; }) ? 'pass' : 'fail') : null;
-  return { show: multi || hasRoomCol || (pack.kind === 'indoor' && rooms.length > 0), rooms: rooms, overall: overall, failedRooms: judgedRooms.filter(function (r) { return !r.pass; }).map(function (r) { return r.room; }) };
+  var incompleteRooms = rooms.filter(function (r) { return r.incomplete; }).map(function (r) { return r.room; });
+  if (overall === 'pass' && incompleteRooms.length) overall = 'incomplete';
+  return { show: multi || hasRoomCol || (pack.kind === 'indoor' && rooms.length > 0), rooms: rooms, overall: overall, failedRooms: judgedRooms.filter(function (r) { return !r.pass; }).map(function (r) { return r.room; }), incompleteRooms: incompleteRooms };
 }
 
 /* ===================== Sample datasets ===================== */
@@ -893,11 +899,102 @@ var SAMPLES = {
 };
 function sampleRows(key) { return SAMPLES[key].rows.map(function (r) { return SAMPLES[key].header ? { id: r[0], point: r[1], room: r[2], item: r[3], value: r[4], dl: r[5], unit: r[6], bg: r[7], dup: r[8] } : { id: r[0], point: r[1], item: r[2], value: r[3], dl: r[4], unit: r[5], room: '', bg: '', dup: '' }; }); }
 
+
+/* ===================== v1.2 automatic rule-pack detection ===================== */
+var AIR_SIGNALS = ['甲醛', '苯', '甲苯', '二甲苯', 'TVOC', '总挥发性有机化合物', '总挥发性有机物', '氡', 'PM2.5', 'PM10', 'PM₂.₅', 'PM₁₀', '三氯乙烯', '四氯乙烯', '苯并[a]芘', '细菌总数'];
+var AIR_UNITS = ['mg/m3', 'ug/m3', 'bq/m3', 'ng/m3', 'cfu/m3'];
+var SURFACE_ITEMS = ['溶解氧', 'DO', '高锰酸盐指数', 'CODMn', '总氮', 'TN', '粪大肠菌群'];
+var SURFACE_NAMES = ['断面', '河', '湖', '库', '地表水'];
+var WW_ITEMS = ['悬浮物', 'SS', 'TSS', '动植物油', '磷酸盐', '总铬'];
+var WW_NAMES = ['排放口', '排污', '废水', '污水', '排口', '总排'];
+var ACCEPT_NAMES = ['主卧', '次卧', '客厅', '验收', 'Ⅰ类', 'Ⅱ类', 'I类', 'II类', '竣工', '儿童房', '书房', '卧室', '厨房'];
+
+function detectBestRulePack(rows, packs, meta) {
+  meta = meta || {};
+  rows = Array.isArray(rows) ? rows : [];
+  packs = Array.isArray(packs) ? packs : [];
+  var items = [], seen = {};
+  rows.forEach(function (r) { var n = normName(r && r.item); if (n && !seen[n]) { seen[n] = true; items.push(String(r.item)); } });
+  var total = items.length;
+  if (!total || !packs.length) return null;
+  var nameText = rows.map(function (r) { return [r.id, r.point, r.room].join(' '); }).join(' ') + ' ' + (meta.text || '');
+  var nameN = nameText.normalize('NFKC');
+  var units = rows.map(function (r) { return normUnit(r.unit); });
+  var hasBg = rows.some(function (r) { return String(r.bg == null ? '' : r.bg).trim() !== ''; });
+
+  function itemIn(list, it) { var n = normName(it); return list.some(function (x) { return normName(x) === n; }); }
+  var airItems = items.filter(function (it) { return itemIn(AIR_SIGNALS, it); });
+  var airUnit = units.some(function (u) { return AIR_UNITS.indexOf(u) >= 0; });
+  var surfItems = items.filter(function (it) { return itemIn(SURFACE_ITEMS, it); });
+  var wwItems = items.filter(function (it) { return itemIn(WW_ITEMS, it); });
+  var surfNames = SURFACE_NAMES.filter(function (s) { return nameN.indexOf(s) >= 0; });
+  var wwNames = WW_NAMES.filter(function (s) { return nameN.indexOf(s) >= 0; });
+  var acceptNames = ACCEPT_NAMES.filter(function (s) { return nameN.indexOf(s.normalize('NFKC')) >= 0; });
+  var waterUnit = units.some(function (u) { return /\/l$/.test(u); });
+
+  var scores = packs.map(function (p) {
+    var matched = items.filter(function (it) { return !!findItem(p, it); });
+    return { pack: p, id: p.id, matched: matched.length, total: total, ratio: matched.length / total, bonus: 0, reasons: [] };
+  });
+  function byId(id) { return scores.find(function (s) { return s.id === id; }); }
+  var isAir = (airItems.length > 0 || airUnit) && !waterUnit;
+  var domain = null;
+  if (isAir) {
+    domain = 'air';
+    var accept = hasBg || acceptNames.length > 0;
+    var pref = byId(accept ? 'gb55016-2021' : 'gb18883-2022');
+    var other = byId(accept ? 'gb18883-2022' : 'gb55016-2021');
+    if (pref) pref.bonus += 3;
+    if (other) other.bonus += 1;
+    var why = [];
+    if (airItems.length) why.push('室内空气指标 ' + airItems.join('、'));
+    if (airUnit) why.push('空气单位 mg/m³、Bq/m³ 等');
+    scores.forEach(function (s) { if (s.pack.medium === 'air' || s.id === 'gb18883-2022' || s.id === 'gb55016-2021') s.reasons = s.reasons.concat(why); });
+    if (pref) {
+      if (hasBg) pref.reasons.push('检测到室外本底列');
+      if (acceptNames.length) pref.reasons.push('点位/房间含“' + acceptNames.join('、') + '”');
+      if (!accept) pref.reasons.push('无室外本底列与验收/房间信号');
+    }
+  } else {
+    var surfScore = surfItems.length * 2 + surfNames.length * 2;
+    var wwScore = wwItems.length * 2 + wwNames.length * 2;
+    var s38 = byId('gb3838-2002'), s97 = byId('gb8978-1996');
+    if (surfScore > wwScore) {
+      domain = 'surface';
+      if (s38) { s38.bonus += 3; if (surfItems.length) s38.reasons.push('地表水特征指标 ' + surfItems.join('、')); if (surfNames.length) s38.reasons.push('点位含“' + surfNames.join('、') + '”'); }
+    } else if (wwScore > surfScore) {
+      domain = 'wastewater';
+      if (s97) { s97.bonus += 3; if (wwItems.length) s97.reasons.push('废水特征指标 ' + wwItems.join('、')); if (wwNames.length) s97.reasons.push('点位含“' + wwNames.join('、') + '”'); }
+    } else if (surfScore > 0) {
+      domain = 'water-tie';
+    }
+  }
+  scores.forEach(function (s) { s.score = s.ratio * 10 + s.bonus; });
+  var builtins = scores.filter(function (s) { return s.pack.builtin !== false; });
+  var customs = scores.filter(function (s) { return s.pack.builtin === false; });
+  var bestBuiltinMatch = builtins.reduce(function (m, s) { return Math.max(m, s.matched); }, 0);
+  var bestCustom = customs.slice().sort(function (a, b) { return b.matched - a.matched || b.score - a.score; })[0];
+  var chosen = null;
+  if (bestCustom && bestCustom.matched > bestBuiltinMatch) {
+    chosen = bestCustom; chosen.reasons.push('自定义规则包命中指标数高于内置规则包');
+  } else {
+    var pool = scores.filter(function (s) { return s.matched > 0; });
+    if (!pool.length) return { packId: null, scores: scores, domain: domain, reason: '未命中任何规则包指标' };
+    pool.sort(function (a, b) { return b.score - a.score || b.matched - a.matched || (a.pack.builtin === false) - (b.pack.builtin === false); });
+    chosen = pool[0];
+    if (!domain && meta.currentPackId) {
+      var cur = pool.find(function (s) { return s.id === meta.currentPackId; });
+      if (cur && cur.score === chosen.score) chosen = cur;
+    }
+  }
+  return { packId: chosen.id, pack: chosen.pack, matched: chosen.matched, total: total, domain: domain, hasBg: hasBg,
+    reasons: chosen.reasons, enableBg: chosen.id === 'gb55016-2021' && hasBg, scores: scores.map(function (s) { return { id: s.id, matched: s.matched, score: s.score }; }) };
+}
 root.EnvAudit = {
-  version: '1.1',
+  version: '1.2',
   parseDec: parseDec, decToString: decToString, cmpDec: cmpDec, roundToPlaces: roundToPlaces, roundSig: roundSig, roundValue: roundValue,
   roundCorrelation: roundCorrelation, builtinPacks: builtinPacks, validatePack: validatePack, parsePackJson: parsePackJson,
   parseTable: parseTable, decodeBytes: decodeBytes, inferRoom: inferRoom, parseValueCell: parseValueCell, findItem: findItem, audit: audit,
-  SAMPLES: SAMPLES, sampleRows: sampleRows, ISSUE_TYPES: ISSUE_TYPES, formatNd: formatNd, CLASS_NAMES: CLASS_NAMES
+  SAMPLES: SAMPLES, detectBestRulePack: detectBestRulePack, sampleRows: sampleRows, ISSUE_TYPES: ISSUE_TYPES, formatNd: formatNd, CLASS_NAMES: CLASS_NAMES
 };
 })(typeof window !== 'undefined' ? window : globalThis);

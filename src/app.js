@@ -6,7 +6,7 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function
 var LS_KEY = 'envmonitor-auditor-packs-v1';
 var LS_SET = 'envmonitor-auditor-settings-v1';
 
-var state = { packs: [], custom: {}, rows: [], packId: 'gb3838-2002', last: null, editPackId: null, sampleKey: null };
+var state = { packs: [], custom: {}, rows: [], packId: 'gb3838-2002', last: null, editPackId: null, sampleKey: null, autoMatch: null };
 
 function loadStore() {
   try { var s = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); if (s && typeof s === 'object') state.custom = s; } catch (e) { state.custom = {}; }
@@ -81,22 +81,44 @@ $('inputTable').addEventListener('click', function (e) {
   var b = e.target.closest('[data-del]'); if (!b) return;
   state.rows.splice(+b.dataset.del, 1); renderInput(); compute();
 });
-function loadText(text, source) {
+function setAutoHint(html) {
+  var el = $('autoHint'); if (!el) return;
+  el.innerHTML = html || ''; el.hidden = !html;
+}
+function autoMatchOnImport() {
+  state.autoMatch = null;
+  var chk = $('autoMatchChk');
+  if (chk && !chk.checked) { setAutoHint(''); return; }
+  if (!state.rows.length) { setAutoHint(''); return; }
+  var det = E.detectBestRulePack(state.rows, state.packs, { currentPackId: state.packId });
+  if (!det || !det.packId) { setAutoHint(''); return; }
+  var p = getPack(det.packId);
+  var changed = state.packId !== det.packId;
+  state.packId = det.packId; fillPackSelect(); fillGradeSelect(false);
+  if (det.packId === 'gb55016-2021') $('bgChk').checked = true;
+  state.autoMatch = det;
+  var why = ['命中 ' + det.matched + '/' + det.total + ' 项'].concat(det.reasons || []);
+  if (det.packId === 'gb55016-2021') why.push('已开启室外本底扣除');
+  setAutoHint('已自动匹配为「' + esc(p.name) + '」（' + esc(why.join('、')) + '；可在上方随时手动切换）');
+  if (changed) toast('已自动匹配规则包：' + p.name);
+}
+function loadText(text, source, autoMatch) {
   var p = E.parseTable(text);
   state.rows = p.rows;
+  if (autoMatch) autoMatchOnImport(); else { state.autoMatch = null; setAutoHint(''); }
   $('parseInfo').textContent = source + '：识别到 ' + p.rows.length + ' 行，分隔符 ' + p.delimiter + (p.hasHeader ? '，已识别表头' : '，按列顺序读取');
   renderInput(); compute();
 }
-$('parseBtn').addEventListener('click', function () { state.sampleKey = null; loadText($('pasteArea').value, '粘贴内容'); });
+$('parseBtn').addEventListener('click', function () { state.sampleKey = null; loadText($('pasteArea').value, '粘贴内容', true); });
 $('csvFile').addEventListener('change', function (e) {
   var f = e.target.files[0]; if (!f) return;
   var rd = new FileReader();
-  rd.onload = function () { var d = E.decodeBytes(rd.result); state.sampleKey = null; loadText(d.text, 'CSV 文件（' + d.encoding + '）'); };
+  rd.onload = function () { var d = E.decodeBytes(rd.result); state.sampleKey = null; loadText(d.text, 'CSV 文件（' + d.encoding + '）', true); };
   rd.onerror = function () { toast('文件读取失败'); };
   rd.readAsArrayBuffer(f); e.target.value = '';
 });
 $('addRowBtn').addEventListener('click', function () { state.rows.push({ id: '', point: '', room: '', item: '', value: '', dl: '', unit: '', bg: '', dup: '' }); renderInput(); compute(); var ins = $('inputTable').querySelectorAll('tbody input[data-k=item]'); if (ins.length) ins[ins.length - 1].focus(); });
-$('clearBtn').addEventListener('click', function () { state.rows = []; state.sampleKey = null; $('pasteArea').value = ''; $('parseInfo').textContent = ''; renderInput(); compute(); });
+$('clearBtn').addEventListener('click', function () { state.rows = []; state.sampleKey = null; $('pasteArea').value = ''; $('parseInfo').textContent = ''; setAutoHint(''); renderInput(); compute(); });
 document.querySelectorAll('[data-sample]').forEach(function (b) {
   b.addEventListener('click', function () { loadSample(b.dataset.sample); });
 });
@@ -107,6 +129,7 @@ function loadSample(key) {
   $('gradeSel').value = s.target; $('wbSel').value = s.waterBody;
   state.rows = E.sampleRows(key);
   $('parseInfo').textContent = s.name + '：' + state.rows.length + ' 行';
+  setAutoHint('');
   renderInput(); compute();
 }
 
@@ -189,13 +212,14 @@ function renderRoomSummary(out, pack) {
   var ob = $('overallBox');
   if (sm.overall === 'pass') ob.innerHTML = '<div class="overall pass"><b>' + (indoor ? '整套房综合结论：合格' : '整批综合结论：合格') + '</b>　所有' + (indoor ? '房间' : '分组') + '各项目平均值均符合限值。</div>';
   else if (sm.overall === 'fail') ob.innerHTML = '<div class="overall fail"><b>' + (indoor ? '整套房综合结论：不合格' : '整批综合结论：不合格') + '</b>　' + esc(sm.failedRooms.join('、')) + ' 不合格，' + (indoor ? '需加倍抽样复检' : '请复核相关点位') + '。</div>';
+  else if (sm.overall === 'incomplete') ob.innerHTML = '<div class="overall fail"><b>' + (indoor ? '整套房综合结论：无法判定' : '整批综合结论：无法判定') + '</b>　' + esc((sm.incompleteRooms || []).join('、')) + ' 有未检出点未填检出限，无法按 1/2 检出限统计平均值，请补齐检出限后重新判定。</div>';
   else ob.innerHTML = '';
   $('roomSummaryNote').textContent = sm.rooms.length + ' 个' + (indoor ? '房间/区域' : '分组');
   $('roomSummary').innerHTML = '<div class="room-grid">' + sm.rooms.map(function (rm) {
-    var st = rm.pass === null ? '<span class="tag na">未判定</span>' : rm.pass ? '<span class="tag pass">合格</span>' : '<span class="tag fail">不合格</span>';
+    var st = rm.pass === null ? '<span class="tag na">' + (rm.incomplete ? '无法判定' : '未判定') + '</span>' : rm.pass ? '<span class="tag pass">合格</span>' : '<span class="tag fail">不合格</span>';
     return '<div class="room' + (rm.pass === false ? ' bad' : '') + '"><div class="room-h"><b>' + esc(rm.room) + '</b><span class="muted">' + esc(rm.points.join('、')) + '</span>' + st + '</div>' +
       '<div class="scroll"><table class="room-t"><thead><tr><th>项目</th><th class="n">点数</th><th class="n">平均值</th><th class="n">限值</th><th>判定</th><th class="n">超标倍数</th><th class="n">超标点</th><th class="n">超标率</th></tr></thead><tbody>' +
-      rm.items.map(function (x) { return '<tr' + (x.judge === '超标' ? ' class="hl-fail"' : '') + '><td>' + esc(x.item) + '</td><td class="n">' + x.n + (x.ndCount ? '<span class="muted">（ND ' + x.ndCount + '）</span>' : '') + '</td><td class="n">' + esc(x.avg) + '</td><td class="n">' + esc(x.limitLabel) + '</td><td>' + judgeTag(x.judge) + '</td><td class="n">' + esc(x.multiple) + '</td><td class="n">' + x.exceed + '/' + x.n + '</td><td class="n">' + esc(x.rate) + '</td></tr>'; }).join('') +
+      rm.items.map(function (x) { return '<tr' + (x.judge === '超标' ? ' class="hl-fail"' : '') + '><td>' + esc(x.item) + '</td><td class="n">' + x.n + (x.ndCount ? '<span class="muted">（ND ' + x.ndCount + '）</span>' : '') + '</td><td class="n">' + esc(x.avg) + (x.ndNoDl ? '<span class="muted" title="有未检出点未填检出限，平均值仅按其余点计算">*</span>' : '') + '</td><td class="n">' + esc(x.limitLabel) + '</td><td>' + judgeTag(x.judge) + (x.ndNoDl ? '<div class="muted">' + x.ndNoDl + ' 个 ND 未填检出限</div>' : '') + '</td><td class="n">' + esc(x.multiple) + '</td><td class="n">' + x.exceed + '/' + x.n + '</td><td class="n">' + esc(x.rate) + '</td></tr>'; }).join('') +
       '</tbody></table></div></div>';
   }).join('') + '</div>';
 }
@@ -257,12 +281,17 @@ $('copyBtn').addEventListener('click', function () {
 $('printBtn').addEventListener('click', function () { window.print(); });
 function exportPack(p) {
   var c = JSON.parse(JSON.stringify(p)); delete c.builtin; delete c.modified;
-  download(p.id + '_规则包.json', JSON.stringify({ format: 'EnvMonitorAuditor-RulePack', version: '1.1', pack: c }, null, 2), 'application/json');
+  download(p.id + '_规则包.json', JSON.stringify({ format: 'EnvMonitorAuditor-RulePack', version: '1.2', pack: c }, null, 2), 'application/json');
 }
 $('jsonPackBtn').addEventListener('click', function () { exportPack(getPack(state.packId)); });
 
 /* settings listeners */
-$('packSel').addEventListener('change', function () { state.packId = this.value; fillGradeSelect(false); compute(); });
+$('packSel').addEventListener('change', function () {
+  state.packId = this.value; fillGradeSelect(false);
+  if (state.autoMatch) { state.autoMatch = null; setAutoHint('<span class="muted">已手动切换为「' + esc(getPack(state.packId).name) + '」，自动识别结果已取消。</span>'); }
+  compute();
+});
+$('autoMatchChk').addEventListener('change', function () { if (!this.checked && state.autoMatch) { state.autoMatch = null; setAutoHint(''); } });
 ['bgChk', 'rdIn'].forEach(function (id) { $(id).addEventListener('change', function () { compute(); }); $(id).addEventListener('input', function () { compute(); }); });
 ['gradeSel', 'wbSel', 'modeSel', 'precSel', 'placesIn', 'sigIn', 'ndSel', 'statSel'].forEach(function (id) { $(id).addEventListener('change', function () { updatePrecVisibility(); compute(); }); $(id).addEventListener('input', function () { compute(); }); });
 

@@ -23,8 +23,8 @@ main{max-width:1440px;margin:0 auto;padding:0 20px 40px}
 .card h2 .step{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--teal);color:#fff;font-size:12px;align-items:center;justify-content:center;flex:none}
 .grid{display:grid;gap:10px 14px}
 .g-settings{grid-template-columns:repeat(4,minmax(0,1fr))}
-label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);min-width:0}
-label.f>span b{color:var(--ink)}
+label.f,div.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);min-width:0}
+label.f>span b,div.f>span b{color:var(--ink)}
 select,input[type=text],input[type=number],textarea{font-family:inherit;font-size:14px;color:var(--ink);border:1px solid #c5d1d9;border-radius:7px;padding:6px 8px;background:#fff;width:100%;min-width:0}
 select:focus,input:focus,textarea:focus{outline:2px solid #7fc1c4;outline-offset:0;border-color:var(--teal)}
 textarea{resize:vertical;min-height:96px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono CJK SC",monospace;font-size:13px}
@@ -145,3 +145,19 @@ label.chk input{margin:2px 0 0;flex:none;accent-color:var(--teal)}
 .room-h .tag{margin-left:auto}
 .room-t{font-size:12.5px}
 .room-t th,.room-t td{padding:4px 6px}
+
+/* v1.2 auto rule-pack detection */
+label.chk.auto-chk{margin-top:6px;min-height:0;padding:4px 8px;font-size:12.5px;background:#f7fbfb}
+.auto-hint{margin-top:6px;font-size:12.5px;line-height:1.45;color:var(--teal-d);background:#eef7f7;border:1px solid #c5e0e0;border-radius:7px;padding:6px 8px}
+.auto-hint[hidden]{display:none}
+
+/* QA: let long result cards flow across printed pages instead of leaving a near-blank first page */
+@media print{
+ .card{break-inside:auto}
+ .issue,.room,.kpi{break-inside:avoid}
+ #resultTable tr{break-inside:avoid}
+ #resultTable thead{display:table-header-group}
+}
+
+/* QA: keep headings with the content that follows */
+@media print{ h2,.room-h,.overall{break-after:avoid} }

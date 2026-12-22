@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f4f57">
 <meta name="description" content="环境监测报告批量修约与自查助手：离线批量修约、未检出规则、国标限值达标判定与报出前自查。">
-<title>环境监测报告批量修约与自查助手 v1.1</title>
+<title>环境监测报告批量修约与自查助手 v1.2</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -39,8 +39,8 @@ main{max-width:1440px;margin:0 auto;padding:0 20px 40px}
 .card h2 .step{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--teal);color:#fff;font-size:12px;align-items:center;justify-content:center;flex:none}
 .grid{display:grid;gap:10px 14px}
 .g-settings{grid-template-columns:repeat(4,minmax(0,1fr))}
-label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);min-width:0}
-label.f>span b{color:var(--ink)}
+label.f,div.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);min-width:0}
+label.f>span b,div.f>span b{color:var(--ink)}
 select,input[type=text],input[type=number],textarea{font-family:inherit;font-size:14px;color:var(--ink);border:1px solid #c5d1d9;border-radius:7px;padding:6px 8px;background:#fff;width:100%;min-width:0}
 select:focus,input:focus,textarea:focus{outline:2px solid #7fc1c4;outline-offset:0;border-color:var(--teal)}
 textarea{resize:vertical;min-height:96px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans Mono CJK SC",monospace;font-size:13px}
@@ -162,6 +162,22 @@ label.chk input{margin:2px 0 0;flex:none;accent-color:var(--teal)}
 .room-t{font-size:12.5px}
 .room-t th,.room-t td{padding:4px 6px}
 
+/* v1.2 auto rule-pack detection */
+label.chk.auto-chk{margin-top:6px;min-height:0;padding:4px 8px;font-size:12.5px;background:#f7fbfb}
+.auto-hint{margin-top:6px;font-size:12.5px;line-height:1.45;color:var(--teal-d);background:#eef7f7;border:1px solid #c5e0e0;border-radius:7px;padding:6px 8px}
+.auto-hint[hidden]{display:none}
+
+/* QA: let long result cards flow across printed pages instead of leaving a near-blank first page */
+@media print{
+ .card{break-inside:auto}
+ .issue,.room,.kpi{break-inside:avoid}
+ #resultTable tr{break-inside:avoid}
+ #resultTable thead{display:table-header-group}
+}
+
+/* QA: keep headings with the content that follows */
+@media print{ h2,.room-h,.overall{break-after:avoid} }
+
 </style>
 </head>
 <body>
@@ -170,7 +186,7 @@ label.chk input{margin:2px 0 0;flex:none;accent-color:var(--teal)}
     <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 5c-1 0-9 12-9 20a9 9 0 0 0 18 0C33 17 25 5 24 5z" fill="#0f6e74"/><path d="M19 26a5 5 0 0 0 5 5" stroke="#bfe6e6" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M14 39h20" stroke="#1f3142" stroke-width="3" stroke-linecap="round"/><path d="M28.5 17.5l3 3 6-6.5" stroke="#f2b33d" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <div>
       <h1>环境监测报告批量修约与自查助手</h1>
-      <div class="sub">EnvMonitor Auditor v1.1 · 批量修约 · 未检出规则 · 标准限值判定 · 报出前自查 · 室内空气（GB/T 18883 / GB 55016）</div>
+      <div class="sub">EnvMonitor Auditor v1.2 · 批量修约 · 未检出规则 · 标准限值判定 · 报出前自查 · 室内空气（GB/T 18883 / GB 55016）</div>
     </div>
     <div class="badges"><span>100% 离线运行</span><span>数据不上传</span><span>电脑 / 手机通用</span><span id="pwaBadge" hidden>可安装到主屏幕</span></div>
   </div>
@@ -187,7 +203,7 @@ label.chk input{margin:2px 0 0;flex:none;accent-color:var(--teal)}
   <div class="card no-print">
     <h2><span class="step">1</span>选择标准规则包与修约设置</h2>
     <div class="grid g-settings">
-      <label class="f"><span><b>标准规则包</b></span><select id="packSel"></select></label>
+      <div class="f"><span><b>标准规则包</b></span><select id="packSel"></select><label class="chk auto-chk"><input type="checkbox" id="autoMatchChk" checked> <span>粘贴/导入时自动识别国标</span></label><div class="auto-hint" id="autoHint" role="status" hidden></div></div>
       <label class="f" id="gradeWrap"><span><b id="gradeLabel">目标水质类别</b></span><select id="gradeSel"></select></label>
       <label class="f" id="wbWrap"><span><b>水体类型</b>（总磷湖库限值 / 总氮）</span><select id="wbSel"><option value="river">河流</option><option value="lake">湖、库</option></select></label>
       <label class="f"><span><b>修约规则</b></span><select id="modeSel"><option value="gb8170">GB/T 8170 四舍六入五成双</option><option value="halfup">传统四舍五入</option><option value="trunc">只舍不入</option><option value="ceil">只入不舍（如检出限）</option></select></label>
@@ -299,6 +315,7 @@ label.chk input{margin:2px 0 0;flex:none;accent-color:var(--teal)}
     <ul>
       <li><b>GB/T 18883-2022《室内空气质量标准》表1</b>（2023-02-01 实施，代替 GB/T 18883-2002）：用于日常居住/办公室内空气质量评价（封闭 12h，关闭净化器与新风）。甲醛 ≤0.08、苯 ≤0.03、甲苯 ≤0.20、二甲苯 ≤0.20、TVOC ≤0.60、氨 ≤0.20 mg/m³；氡 ≤300 Bq/m³（年平均，参考水平）；PM2.5 ≤0.05、PM10 ≤0.10 mg/m³；CO₂ ≤0.10%；三氯乙烯 ≤0.006、四氯乙烯 ≤0.12 mg/m³；苯并[a]芘 ≤1.0 ng/m³；细菌总数 ≤1500 CFU/m³。</li>
       <li><b>GB 55016-2021《建筑环境通用规范》表5.1.2</b>（与 GB 50325-2020 表6.0.4 一致），Ⅰ类 / Ⅱ类：氡 150 / 150 Bq/m³；甲醛 0.07 / 0.08；氨 0.15 / 0.20；苯 0.06 / 0.09；甲苯 0.15 / 0.20；二甲苯 0.20 / 0.20；TVOC 0.45 / 0.50 mg/m³。第5.1.3条：除氡外，污染物浓度测量值均应为室内测量值扣除室外上风向空气中污染物浓度测量值（本底值）后的测量值；极限值判定采用全数值比较法。</li>
+      <li><b>粘贴/导入时自动识别国标（v1.2 新增）</b>：粘贴或导入 CSV 时，根据监测项目、单位、点位/房间名称以及是否有室外本底值，自动选择最合适的标准规则包，并在规则包下方提示匹配依据；之后可随时手动切换，手动切换不会被覆盖。取消勾选「粘贴/导入时自动识别国标」即可关闭。</li>
       <li><b>HJ/T 167-2004《室内环境空气质量监测技术规范》</b>4.7.6：每次平行采样，测定值之差与平均值比较的相对偏差不得超过 20%。7.1.4：样品浓度低于分析方法最低检出限时，以 1/2 最低检出限参加平均值统计计算。</li>
     </ul>
     <h2 style="margin-top:14px">内置标准条款（已对照标准原文核对）</h2>
@@ -318,7 +335,7 @@ label.chk input{margin:2px 0 0;flex:none;accent-color:var(--teal)}
   </div>
 </section>
 </main>
-<footer>环境监测报告批量修约与自查助手 v1.1 · 纯本地运行 · 无任何外部字体、脚本或网络请求</footer>
+<footer>环境监测报告批量修约与自查助手 v1.2 · 纯本地运行 · 无任何外部字体、脚本或网络请求</footer>
 <div class="toast" id="toast" role="status"></div>
 <script>
 /* EnvMonitor Auditor v1.0 — exact decimal engine, rule packs, audit engine. 100% offline, no dependencies. */
@@ -976,7 +993,7 @@ function audit(rows, pack, options) {
       res.isNd = true;
       res.rounded = formatNd(opt.ndFormat, effDl);
       res.statValue = statValueForNd(opt.ndStatMode, effDl);
-      if (!effDl) { addIssue('ND_DL', rowNo, row, '标记为未检出，但未给出方法检出限', '未检出结果应注明“ND”表示未检出，同时给出方法检出限值（HJ 630-2011 5.6.5.3）'); res.flags.push('ND_DL'); }
+      if (!effDl) { addIssue('ND_DL', rowNo, row, '报 ND（未检出）但未填检出限：HJ 630-2011 要求未检出结果同时给出方法检出限；缺少检出限时无法按 1/2 检出限参与统计，也无法判断检出限是否低于标准限值', '未检出结果应注明“ND”表示未检出，同时给出方法检出限值（HJ 630-2011 5.6.5.3）'); res.flags.push('ND_DL'); }
     }
     res.reported = res.rounded;
 
@@ -1089,13 +1106,14 @@ function buildRoomSummary(results, rows, pack, opt) {
     });
     var items = io.map(function (key) {
       var rs = byItem[key];
-      var vals = [], exceed = 0, limit = null, limitLabel = rs[0].limitLabel, unit = rs[0].unit;
+      var vals = [], exceed = 0, limit = null, limitLabel = rs[0].limitLabel, unit = rs[0].unit, ndNoDl = 0;
       rs.forEach(function (r) {
         if (r.judgeRaw === '超标') exceed++;
         if (r.isNd) {
           var pv0 = parseValueCell(r.value);
           var dl = parseDec(r.dl) || (pv0.dl || null);
           if (dl) vals.push(opt.ndStatMode === 'zero' ? parseDec('0') : halfDec(dl));
+          else ndNoDl++;
         } else if (r.evalDec && r.judgeRaw !== '无法判定' && r.flags.indexOf('INVALID') < 0) vals.push(r.evalDec);
         if (!limit && r.stdName) { var it = findItem(pack, r.item); if (it) { var L = applicableLimit(pack, it, opt); if (!L.none && L.type === 'max') limit = L.limit; limitLabel = r.limitLabel; } }
       });
@@ -1111,16 +1129,21 @@ function buildRoomSummary(results, rows, pack, opt) {
           if (fail) { mult = divideDec(subDec(avg, limit), limit, 2); if (mult === '0.00') mult = divideDec(subDec(avg, limit), limit, 4); }
         }
       }
-      return { item: key, n: rs.length, avg: avgText, limitLabel: limitLabel, unit: unit, judge: judge, multiple: mult, exceed: exceed, rate: (exceed * 100 / rs.length).toFixed(1) + '%', ndCount: rs.filter(function (r) { return r.isNd; }).length };
+      if (ndNoDl) { judge = '无法统计'; mult = ''; }
+      return { item: key, ndNoDl: ndNoDl, n: rs.length, avg: avgText, limitLabel: limitLabel, unit: unit, judge: judge, multiple: mult, exceed: exceed, rate: (exceed * 100 / rs.length).toFixed(1) + '%', ndCount: rs.filter(function (r) { return r.isNd; }).length };
     });
     var judgedItems = items.filter(function (x) { return x.judge === '达标' || x.judge === '超标'; });
     var pass = judgedItems.length ? judgedItems.every(function (x) { return x.judge === '达标'; }) : null;
+    var incomplete = items.some(function (x) { return x.ndNoDl > 0; });
+    if (incomplete && pass !== false) pass = null;
     var pts = {}; list.forEach(function (r) { pts[r.point || r.id] = 1; });
-    return { room: room, points: Object.keys(pts), n: list.length, items: items, pass: pass };
+    return { room: room, points: Object.keys(pts), n: list.length, items: items, pass: pass, incomplete: incomplete };
   });
   var judgedRooms = rooms.filter(function (r) { return r.pass !== null; });
   var overall = judgedRooms.length ? (judgedRooms.every(function (r) { return r.pass; }) ? 'pass' : 'fail') : null;
-  return { show: multi || hasRoomCol || (pack.kind === 'indoor' && rooms.length > 0), rooms: rooms, overall: overall, failedRooms: judgedRooms.filter(function (r) { return !r.pass; }).map(function (r) { return r.room; }) };
+  var incompleteRooms = rooms.filter(function (r) { return r.incomplete; }).map(function (r) { return r.room; });
+  if (overall === 'pass' && incompleteRooms.length) overall = 'incomplete';
+  return { show: multi || hasRoomCol || (pack.kind === 'indoor' && rooms.length > 0), rooms: rooms, overall: overall, failedRooms: judgedRooms.filter(function (r) { return !r.pass; }).map(function (r) { return r.room; }), incompleteRooms: incompleteRooms };
 }
 
 /* ===================== Sample datasets ===================== */
@@ -1216,12 +1239,103 @@ var SAMPLES = {
 };
 function sampleRows(key) { return SAMPLES[key].rows.map(function (r) { return SAMPLES[key].header ? { id: r[0], point: r[1], room: r[2], item: r[3], value: r[4], dl: r[5], unit: r[6], bg: r[7], dup: r[8] } : { id: r[0], point: r[1], item: r[2], value: r[3], dl: r[4], unit: r[5], room: '', bg: '', dup: '' }; }); }
 
+
+/* ===================== v1.2 automatic rule-pack detection ===================== */
+var AIR_SIGNALS = ['甲醛', '苯', '甲苯', '二甲苯', 'TVOC', '总挥发性有机化合物', '总挥发性有机物', '氡', 'PM2.5', 'PM10', 'PM₂.₅', 'PM₁₀', '三氯乙烯', '四氯乙烯', '苯并[a]芘', '细菌总数'];
+var AIR_UNITS = ['mg/m3', 'ug/m3', 'bq/m3', 'ng/m3', 'cfu/m3'];
+var SURFACE_ITEMS = ['溶解氧', 'DO', '高锰酸盐指数', 'CODMn', '总氮', 'TN', '粪大肠菌群'];
+var SURFACE_NAMES = ['断面', '河', '湖', '库', '地表水'];
+var WW_ITEMS = ['悬浮物', 'SS', 'TSS', '动植物油', '磷酸盐', '总铬'];
+var WW_NAMES = ['排放口', '排污', '废水', '污水', '排口', '总排'];
+var ACCEPT_NAMES = ['主卧', '次卧', '客厅', '验收', 'Ⅰ类', 'Ⅱ类', 'I类', 'II类', '竣工', '儿童房', '书房', '卧室', '厨房'];
+
+function detectBestRulePack(rows, packs, meta) {
+  meta = meta || {};
+  rows = Array.isArray(rows) ? rows : [];
+  packs = Array.isArray(packs) ? packs : [];
+  var items = [], seen = {};
+  rows.forEach(function (r) { var n = normName(r && r.item); if (n && !seen[n]) { seen[n] = true; items.push(String(r.item)); } });
+  var total = items.length;
+  if (!total || !packs.length) return null;
+  var nameText = rows.map(function (r) { return [r.id, r.point, r.room].join(' '); }).join(' ') + ' ' + (meta.text || '');
+  var nameN = nameText.normalize('NFKC');
+  var units = rows.map(function (r) { return normUnit(r.unit); });
+  var hasBg = rows.some(function (r) { return String(r.bg == null ? '' : r.bg).trim() !== ''; });
+
+  function itemIn(list, it) { var n = normName(it); return list.some(function (x) { return normName(x) === n; }); }
+  var airItems = items.filter(function (it) { return itemIn(AIR_SIGNALS, it); });
+  var airUnit = units.some(function (u) { return AIR_UNITS.indexOf(u) >= 0; });
+  var surfItems = items.filter(function (it) { return itemIn(SURFACE_ITEMS, it); });
+  var wwItems = items.filter(function (it) { return itemIn(WW_ITEMS, it); });
+  var surfNames = SURFACE_NAMES.filter(function (s) { return nameN.indexOf(s) >= 0; });
+  var wwNames = WW_NAMES.filter(function (s) { return nameN.indexOf(s) >= 0; });
+  var acceptNames = ACCEPT_NAMES.filter(function (s) { return nameN.indexOf(s.normalize('NFKC')) >= 0; });
+  var waterUnit = units.some(function (u) { return /\/l$/.test(u); });
+
+  var scores = packs.map(function (p) {
+    var matched = items.filter(function (it) { return !!findItem(p, it); });
+    return { pack: p, id: p.id, matched: matched.length, total: total, ratio: matched.length / total, bonus: 0, reasons: [] };
+  });
+  function byId(id) { return scores.find(function (s) { return s.id === id; }); }
+  var isAir = (airItems.length > 0 || airUnit) && !waterUnit;
+  var domain = null;
+  if (isAir) {
+    domain = 'air';
+    var accept = hasBg || acceptNames.length > 0;
+    var pref = byId(accept ? 'gb55016-2021' : 'gb18883-2022');
+    var other = byId(accept ? 'gb18883-2022' : 'gb55016-2021');
+    if (pref) pref.bonus += 3;
+    if (other) other.bonus += 1;
+    var why = [];
+    if (airItems.length) why.push('室内空气指标 ' + airItems.join('、'));
+    if (airUnit) why.push('空气单位 mg/m³、Bq/m³ 等');
+    scores.forEach(function (s) { if (s.pack.medium === 'air' || s.id === 'gb18883-2022' || s.id === 'gb55016-2021') s.reasons = s.reasons.concat(why); });
+    if (pref) {
+      if (hasBg) pref.reasons.push('检测到室外本底列');
+      if (acceptNames.length) pref.reasons.push('点位/房间含“' + acceptNames.join('、') + '”');
+      if (!accept) pref.reasons.push('无室外本底列与验收/房间信号');
+    }
+  } else {
+    var surfScore = surfItems.length * 2 + surfNames.length * 2;
+    var wwScore = wwItems.length * 2 + wwNames.length * 2;
+    var s38 = byId('gb3838-2002'), s97 = byId('gb8978-1996');
+    if (surfScore > wwScore) {
+      domain = 'surface';
+      if (s38) { s38.bonus += 3; if (surfItems.length) s38.reasons.push('地表水特征指标 ' + surfItems.join('、')); if (surfNames.length) s38.reasons.push('点位含“' + surfNames.join('、') + '”'); }
+    } else if (wwScore > surfScore) {
+      domain = 'wastewater';
+      if (s97) { s97.bonus += 3; if (wwItems.length) s97.reasons.push('废水特征指标 ' + wwItems.join('、')); if (wwNames.length) s97.reasons.push('点位含“' + wwNames.join('、') + '”'); }
+    } else if (surfScore > 0) {
+      domain = 'water-tie';
+    }
+  }
+  scores.forEach(function (s) { s.score = s.ratio * 10 + s.bonus; });
+  var builtins = scores.filter(function (s) { return s.pack.builtin !== false; });
+  var customs = scores.filter(function (s) { return s.pack.builtin === false; });
+  var bestBuiltinMatch = builtins.reduce(function (m, s) { return Math.max(m, s.matched); }, 0);
+  var bestCustom = customs.slice().sort(function (a, b) { return b.matched - a.matched || b.score - a.score; })[0];
+  var chosen = null;
+  if (bestCustom && bestCustom.matched > bestBuiltinMatch) {
+    chosen = bestCustom; chosen.reasons.push('自定义规则包命中指标数高于内置规则包');
+  } else {
+    var pool = scores.filter(function (s) { return s.matched > 0; });
+    if (!pool.length) return { packId: null, scores: scores, domain: domain, reason: '未命中任何规则包指标' };
+    pool.sort(function (a, b) { return b.score - a.score || b.matched - a.matched || (a.pack.builtin === false) - (b.pack.builtin === false); });
+    chosen = pool[0];
+    if (!domain && meta.currentPackId) {
+      var cur = pool.find(function (s) { return s.id === meta.currentPackId; });
+      if (cur && cur.score === chosen.score) chosen = cur;
+    }
+  }
+  return { packId: chosen.id, pack: chosen.pack, matched: chosen.matched, total: total, domain: domain, hasBg: hasBg,
+    reasons: chosen.reasons, enableBg: chosen.id === 'gb55016-2021' && hasBg, scores: scores.map(function (s) { return { id: s.id, matched: s.matched, score: s.score }; }) };
+}
 root.EnvAudit = {
-  version: '1.1',
+  version: '1.2',
   parseDec: parseDec, decToString: decToString, cmpDec: cmpDec, roundToPlaces: roundToPlaces, roundSig: roundSig, roundValue: roundValue,
   roundCorrelation: roundCorrelation, builtinPacks: builtinPacks, validatePack: validatePack, parsePackJson: parsePackJson,
   parseTable: parseTable, decodeBytes: decodeBytes, inferRoom: inferRoom, parseValueCell: parseValueCell, findItem: findItem, audit: audit,
-  SAMPLES: SAMPLES, sampleRows: sampleRows, ISSUE_TYPES: ISSUE_TYPES, formatNd: formatNd, CLASS_NAMES: CLASS_NAMES
+  SAMPLES: SAMPLES, detectBestRulePack: detectBestRulePack, sampleRows: sampleRows, ISSUE_TYPES: ISSUE_TYPES, formatNd: formatNd, CLASS_NAMES: CLASS_NAMES
 };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -1235,7 +1349,7 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function
 var LS_KEY = 'envmonitor-auditor-packs-v1';
 var LS_SET = 'envmonitor-auditor-settings-v1';
 
-var state = { packs: [], custom: {}, rows: [], packId: 'gb3838-2002', last: null, editPackId: null, sampleKey: null };
+var state = { packs: [], custom: {}, rows: [], packId: 'gb3838-2002', last: null, editPackId: null, sampleKey: null, autoMatch: null };
 
 function loadStore() {
   try { var s = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); if (s && typeof s === 'object') state.custom = s; } catch (e) { state.custom = {}; }
@@ -1310,22 +1424,44 @@ $('inputTable').addEventListener('click', function (e) {
   var b = e.target.closest('[data-del]'); if (!b) return;
   state.rows.splice(+b.dataset.del, 1); renderInput(); compute();
 });
-function loadText(text, source) {
+function setAutoHint(html) {
+  var el = $('autoHint'); if (!el) return;
+  el.innerHTML = html || ''; el.hidden = !html;
+}
+function autoMatchOnImport() {
+  state.autoMatch = null;
+  var chk = $('autoMatchChk');
+  if (chk && !chk.checked) { setAutoHint(''); return; }
+  if (!state.rows.length) { setAutoHint(''); return; }
+  var det = E.detectBestRulePack(state.rows, state.packs, { currentPackId: state.packId });
+  if (!det || !det.packId) { setAutoHint(''); return; }
+  var p = getPack(det.packId);
+  var changed = state.packId !== det.packId;
+  state.packId = det.packId; fillPackSelect(); fillGradeSelect(false);
+  if (det.packId === 'gb55016-2021') $('bgChk').checked = true;
+  state.autoMatch = det;
+  var why = ['命中 ' + det.matched + '/' + det.total + ' 项'].concat(det.reasons || []);
+  if (det.packId === 'gb55016-2021') why.push('已开启室外本底扣除');
+  setAutoHint('已自动匹配为「' + esc(p.name) + '」（' + esc(why.join('、')) + '；可在上方随时手动切换）');
+  if (changed) toast('已自动匹配规则包：' + p.name);
+}
+function loadText(text, source, autoMatch) {
   var p = E.parseTable(text);
   state.rows = p.rows;
+  if (autoMatch) autoMatchOnImport(); else { state.autoMatch = null; setAutoHint(''); }
   $('parseInfo').textContent = source + '：识别到 ' + p.rows.length + ' 行，分隔符 ' + p.delimiter + (p.hasHeader ? '，已识别表头' : '，按列顺序读取');
   renderInput(); compute();
 }
-$('parseBtn').addEventListener('click', function () { state.sampleKey = null; loadText($('pasteArea').value, '粘贴内容'); });
+$('parseBtn').addEventListener('click', function () { state.sampleKey = null; loadText($('pasteArea').value, '粘贴内容', true); });
 $('csvFile').addEventListener('change', function (e) {
   var f = e.target.files[0]; if (!f) return;
   var rd = new FileReader();
-  rd.onload = function () { var d = E.decodeBytes(rd.result); state.sampleKey = null; loadText(d.text, 'CSV 文件（' + d.encoding + '）'); };
+  rd.onload = function () { var d = E.decodeBytes(rd.result); state.sampleKey = null; loadText(d.text, 'CSV 文件（' + d.encoding + '）', true); };
   rd.onerror = function () { toast('文件读取失败'); };
   rd.readAsArrayBuffer(f); e.target.value = '';
 });
 $('addRowBtn').addEventListener('click', function () { state.rows.push({ id: '', point: '', room: '', item: '', value: '', dl: '', unit: '', bg: '', dup: '' }); renderInput(); compute(); var ins = $('inputTable').querySelectorAll('tbody input[data-k=item]'); if (ins.length) ins[ins.length - 1].focus(); });
-$('clearBtn').addEventListener('click', function () { state.rows = []; state.sampleKey = null; $('pasteArea').value = ''; $('parseInfo').textContent = ''; renderInput(); compute(); });
+$('clearBtn').addEventListener('click', function () { state.rows = []; state.sampleKey = null; $('pasteArea').value = ''; $('parseInfo').textContent = ''; setAutoHint(''); renderInput(); compute(); });
 document.querySelectorAll('[data-sample]').forEach(function (b) {
   b.addEventListener('click', function () { loadSample(b.dataset.sample); });
 });
@@ -1336,6 +1472,7 @@ function loadSample(key) {
   $('gradeSel').value = s.target; $('wbSel').value = s.waterBody;
   state.rows = E.sampleRows(key);
   $('parseInfo').textContent = s.name + '：' + state.rows.length + ' 行';
+  setAutoHint('');
   renderInput(); compute();
 }
 
@@ -1418,13 +1555,14 @@ function renderRoomSummary(out, pack) {
   var ob = $('overallBox');
   if (sm.overall === 'pass') ob.innerHTML = '<div class="overall pass"><b>' + (indoor ? '整套房综合结论：合格' : '整批综合结论：合格') + '</b>　所有' + (indoor ? '房间' : '分组') + '各项目平均值均符合限值。</div>';
   else if (sm.overall === 'fail') ob.innerHTML = '<div class="overall fail"><b>' + (indoor ? '整套房综合结论：不合格' : '整批综合结论：不合格') + '</b>　' + esc(sm.failedRooms.join('、')) + ' 不合格，' + (indoor ? '需加倍抽样复检' : '请复核相关点位') + '。</div>';
+  else if (sm.overall === 'incomplete') ob.innerHTML = '<div class="overall fail"><b>' + (indoor ? '整套房综合结论：无法判定' : '整批综合结论：无法判定') + '</b>　' + esc((sm.incompleteRooms || []).join('、')) + ' 有未检出点未填检出限，无法按 1/2 检出限统计平均值，请补齐检出限后重新判定。</div>';
   else ob.innerHTML = '';
   $('roomSummaryNote').textContent = sm.rooms.length + ' 个' + (indoor ? '房间/区域' : '分组');
   $('roomSummary').innerHTML = '<div class="room-grid">' + sm.rooms.map(function (rm) {
-    var st = rm.pass === null ? '<span class="tag na">未判定</span>' : rm.pass ? '<span class="tag pass">合格</span>' : '<span class="tag fail">不合格</span>';
+    var st = rm.pass === null ? '<span class="tag na">' + (rm.incomplete ? '无法判定' : '未判定') + '</span>' : rm.pass ? '<span class="tag pass">合格</span>' : '<span class="tag fail">不合格</span>';
     return '<div class="room' + (rm.pass === false ? ' bad' : '') + '"><div class="room-h"><b>' + esc(rm.room) + '</b><span class="muted">' + esc(rm.points.join('、')) + '</span>' + st + '</div>' +
       '<div class="scroll"><table class="room-t"><thead><tr><th>项目</th><th class="n">点数</th><th class="n">平均值</th><th class="n">限值</th><th>判定</th><th class="n">超标倍数</th><th class="n">超标点</th><th class="n">超标率</th></tr></thead><tbody>' +
-      rm.items.map(function (x) { return '<tr' + (x.judge === '超标' ? ' class="hl-fail"' : '') + '><td>' + esc(x.item) + '</td><td class="n">' + x.n + (x.ndCount ? '<span class="muted">（ND ' + x.ndCount + '）</span>' : '') + '</td><td class="n">' + esc(x.avg) + '</td><td class="n">' + esc(x.limitLabel) + '</td><td>' + judgeTag(x.judge) + '</td><td class="n">' + esc(x.multiple) + '</td><td class="n">' + x.exceed + '/' + x.n + '</td><td class="n">' + esc(x.rate) + '</td></tr>'; }).join('') +
+      rm.items.map(function (x) { return '<tr' + (x.judge === '超标' ? ' class="hl-fail"' : '') + '><td>' + esc(x.item) + '</td><td class="n">' + x.n + (x.ndCount ? '<span class="muted">（ND ' + x.ndCount + '）</span>' : '') + '</td><td class="n">' + esc(x.avg) + (x.ndNoDl ? '<span class="muted" title="有未检出点未填检出限，平均值仅按其余点计算">*</span>' : '') + '</td><td class="n">' + esc(x.limitLabel) + '</td><td>' + judgeTag(x.judge) + (x.ndNoDl ? '<div class="muted">' + x.ndNoDl + ' 个 ND 未填检出限</div>' : '') + '</td><td class="n">' + esc(x.multiple) + '</td><td class="n">' + x.exceed + '/' + x.n + '</td><td class="n">' + esc(x.rate) + '</td></tr>'; }).join('') +
       '</tbody></table></div></div>';
   }).join('') + '</div>';
 }
@@ -1486,12 +1624,17 @@ $('copyBtn').addEventListener('click', function () {
 $('printBtn').addEventListener('click', function () { window.print(); });
 function exportPack(p) {
   var c = JSON.parse(JSON.stringify(p)); delete c.builtin; delete c.modified;
-  download(p.id + '_规则包.json', JSON.stringify({ format: 'EnvMonitorAuditor-RulePack', version: '1.1', pack: c }, null, 2), 'application/json');
+  download(p.id + '_规则包.json', JSON.stringify({ format: 'EnvMonitorAuditor-RulePack', version: '1.2', pack: c }, null, 2), 'application/json');
 }
 $('jsonPackBtn').addEventListener('click', function () { exportPack(getPack(state.packId)); });
 
 /* settings listeners */
-$('packSel').addEventListener('change', function () { state.packId = this.value; fillGradeSelect(false); compute(); });
+$('packSel').addEventListener('change', function () {
+  state.packId = this.value; fillGradeSelect(false);
+  if (state.autoMatch) { state.autoMatch = null; setAutoHint('<span class="muted">已手动切换为「' + esc(getPack(state.packId).name) + '」，自动识别结果已取消。</span>'); }
+  compute();
+});
+$('autoMatchChk').addEventListener('change', function () { if (!this.checked && state.autoMatch) { state.autoMatch = null; setAutoHint(''); } });
 ['bgChk', 'rdIn'].forEach(function (id) { $(id).addEventListener('change', function () { compute(); }); $(id).addEventListener('input', function () { compute(); }); });
 ['gradeSel', 'wbSel', 'modeSel', 'precSel', 'placesIn', 'sigIn', 'ndSel', 'statSel'].forEach(function (id) { $(id).addEventListener('change', function () { updatePrecVisibility(); compute(); }); $(id).addEventListener('input', function () { compute(); }); });
 
