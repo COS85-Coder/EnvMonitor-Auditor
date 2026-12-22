@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f4f57">
+<meta name="description" content="环境监测报告批量修约与自查助手：离线批量修约、未检出规则、国标限值达标判定与报出前自查。">
+<title>环境监测报告批量修约与自查助手 v1.1</title>
+<!--__PWA_HEAD__-->
+<style>
+/*__INLINE_CSS__*/
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 5c-1 0-9 12-9 20a9 9 0 0 0 18 0C33 17 25 5 24 5z" fill="#0f6e74"/><path d="M19 26a5 5 0 0 0 5 5" stroke="#bfe6e6" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M14 39h20" stroke="#1f3142" stroke-width="3" stroke-linecap="round"/><path d="M28.5 17.5l3 3 6-6.5" stroke="#f2b33d" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div>
+      <h1>环境监测报告批量修约与自查助手</h1>
+      <div class="sub">EnvMonitor Auditor v1.1 · 批量修约 · 未检出规则 · 标准限值判定 · 报出前自查 · 室内空气（GB/T 18883 / GB 55016）</div>
+    </div>
+    <div class="badges"><span>100% 离线运行</span><span>数据不上传</span><span>电脑 / 手机通用</span><span id="pwaBadge" hidden>可安装到主屏幕</span></div>
+  </div>
+</header>
+<div class="disclaimer"><div class="in">⚠️ <b>合规声明：</b>标准限值与条款仅供辅助自查参考，正式出具 CMA/CNAS 报告前请以最新现行有效国家/地方标准原文为准；行业标准、地方标准或排污许可证另有规定的，从其规定。所有数据 100% 在本机浏览器内处理，绝不上传。</div></div>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="audit" aria-selected="true">批量修约与自查</button>
+  <button role="tab" data-tab="packs" aria-selected="false">规则包管理器</button>
+  <button role="tab" data-tab="help" aria-selected="false">标准条款与说明</button>
+</nav>
+<main>
+<section id="panel-audit" class="panel active">
+  <div class="print-only" id="printHead"></div>
+  <div class="card no-print">
+    <h2><span class="step">1</span>选择标准规则包与修约设置</h2>
+    <div class="grid g-settings">
+      <label class="f"><span><b>标准规则包</b></span><select id="packSel"></select></label>
+      <label class="f" id="gradeWrap"><span><b id="gradeLabel">目标水质类别</b></span><select id="gradeSel"></select></label>
+      <label class="f" id="wbWrap"><span><b>水体类型</b>（总磷湖库限值 / 总氮）</span><select id="wbSel"><option value="river">河流</option><option value="lake">湖、库</option></select></label>
+      <label class="f"><span><b>修约规则</b></span><select id="modeSel"><option value="gb8170">GB/T 8170 四舍六入五成双</option><option value="halfup">传统四舍五入</option><option value="trunc">只舍不入</option><option value="ceil">只入不舍（如检出限）</option></select></label>
+      <label class="f"><span><b>修约精度</b></span><select id="precSel"><option value="mdl">与检出限小数位数取齐，最多 3 位有效数字</option><option value="decimals">固定小数位数</option><option value="sig">有效数字位数</option><option value="keep">保持原始书写位数（不修约）</option></select></label>
+      <label class="f" id="placesWrap"><span><b>小数位数</b></span><input type="number" id="placesIn" min="0" max="8" value="2"></label>
+      <label class="f" id="sigWrap"><span><b>有效数字位数</b></span><input type="number" id="sigIn" min="1" max="8" value="3"></label>
+      <label class="f"><span><b>未检出报出写法</b></span><select id="ndSel"><option value="ND">ND（HJ 630-2011）</option><option value="L">检出限+L（HJ 91.1 / HJ 164）</option><option value="lt">&lt;检出限 / &lt;MDL</option></select></label>
+      <label class="f" id="bgWrap"><span><b>室外本底扣除</b></span><label class="chk"><input type="checkbox" id="bgChk"> <span>扣除室外上风向本底值（GB 55016 第 5.1.3 条，除氡外）</span></label></label>
+      <label class="f"><span><b>平行样相对偏差允许值 (%)</b></span><input type="number" id="rdIn" min="0" max="100" step="1" value="20" title="HJ/T 167-2004 4.7.6：相对偏差不得超过 20%"></label>
+      <label class="f"><span><b>未检出统计取值</b></span><select id="statSel"><option value="half">按 1/2 检出限（均值统计）</option><option value="zero">按 0（总量核算等）</option></select></label>
+    </div>
+    <div class="cite" id="citeBox"></div>
+  </div>
+
+  <div class="card no-print">
+    <h2><span class="step">2</span>导入批量监测数据</h2>
+    <div class="row" style="margin-bottom:8px">
+      <button class="btn" data-sample="s1">示例1：地表水断面批量监测（含未检出与超标）</button>
+      <button class="btn" data-sample="s2">示例2：工业废水排放批量核对（GB 8978 一级）</button>
+      <button class="btn" data-sample="s3">示例3：报出前自查演示（6 类高频审核雷点）</button>
+      <button class="btn air" data-sample="s4">示例4：新房民用建筑竣工验收（GB 55016 Ⅰ类，含多点位房间、室外本底值、平行样与超标点）</button>
+    </div>
+    <textarea id="pasteArea" placeholder="从 Excel / WPS 直接复制粘贴到这里（Tab 或逗号分隔均可）。推荐列：样品编号 / 点位 / 项目 / 测定值 / 检出限 / 单位，有无表头都可以。室内空气可加列：房间 / 室外本底值 / 平行样值（需带表头）。"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn primary" id="parseBtn">解析粘贴内容</button>
+      <label class="btn" for="csvFile">导入 CSV 文件（UTF-8 / GBK）</label><input type="file" id="csvFile" accept=".csv,.txt,text/csv" hidden>
+      <button class="btn" id="addRowBtn">+ 添加一行</button>
+      <button class="btn danger" id="clearBtn">清空数据</button>
+      <span class="muted" id="parseInfo"></span>
+    </div>
+    <div class="scroll" style="margin-top:10px;max-height:360px;overflow-y:auto">
+      <table class="edit" id="inputTable">
+        <thead><tr><th style="width:40px">#</th><th>样品编号</th><th>点位</th><th>房间/区域</th><th>项目</th><th class="n">测定值</th><th class="n">检出限</th><th>单位</th><th class="n">室外本底值</th><th class="n">平行样值</th><th style="width:40px"></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="hint">表格内可直接修改任意单元格，修改后自动重新计算。测定值支持数字、ND、未检出、0.004L、&lt;0.004。</div>
+  </div>
+
+  <div id="resultArea" hidden>
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <h2><span class="step">3</span>报出前自查问题清单 <span class="muted" id="issueSummary"></span></h2>
+      <div class="issues" id="issues"></div>
+    </div>
+    <div class="card" id="roomCard" hidden>
+      <h2><span class="step">4</span>按房间/点位汇总 <span class="muted" id="roomSummaryNote"></span></h2>
+      <div id="overallBox"></div>
+      <div id="roomSummary"></div>
+      <div class="hint">房间平均值按<b>扣除本底后的未修约净值</b>计算；未检出点按所选统计取值代入（默认 1/2 检出限，HJ/T 167-2004 7.1.4）。超标倍数 =（均值 − 限值）÷ 限值；超标率 = 超标数据个数 ÷ 总监测数据个数（含未检出点）。</div>
+    </div>
+    <div class="card">
+      <h2><span class="step">5</span>规范结果表 <span class="muted" id="resultSummary"></span></h2>
+      <div class="row no-print" style="margin-bottom:10px">
+        <button class="btn primary" id="copyBtn">复制规范结果表（可直接粘贴到 Word / Excel）</button>
+        <button class="btn" id="csvBtn">导出 Excel 兼容 CSV（UTF-8 BOM）</button>
+        <button class="btn" id="printBtn">打印 / 另存为 PDF 自查报告</button>
+        <button class="btn" id="jsonPackBtn">导出当前 JSON 规则包</button>
+      </div>
+      <div class="scroll">
+        <table id="resultTable">
+          <thead><tr><th>#</th><th>样品编号</th><th>点位</th><th class="airCol">房间</th><th>项目</th><th class="n">原始测定值</th><th class="n airCol">室外本底</th><th class="n airCol">净值（扣本底）</th><th class="n">检出限</th><th>单位</th><th class="n">修约/报出值</th><th class="n">标准限值</th><th>判定（按原始值）</th><th class="n">超标倍数</th><th class="clsCol">单因子类别</th><th class="n">未检出统计值</th><th class="n airCol">平行样值</th><th class="n airCol">平行样 RD</th><th>自查标记</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="hint">判定一律使用<b>修约前的原始值</b>（扣除室外本底时为净值）与标准限值比较；“修约/报出值”仅用于报出书写。超标倍数 =（原始值 − 限值）÷ 限值。</div>
+    </div>
+  </div>
+</section>
+
+<section id="panel-packs" class="panel">
+  <div class="card">
+    <h2>规则包管理器 <span class="muted">可编辑限值、单位、条款，克隆为地方标准 / 机构自定义包，导入导出 JSON</span></h2>
+    <div class="pack-layout">
+      <div>
+        <div class="pack-list" id="packList"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn sm" id="cloneBtn">克隆为自定义包</button>
+          <button class="btn sm" id="newBtn">新建空白包</button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn sm" id="exportPackBtn">导出 JSON 规则包</button>
+          <label class="btn sm" for="importPackFile">导入 JSON 规则包</label><input type="file" id="importPackFile" accept=".json,application/json" hidden>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn sm danger" id="resetPackBtn">恢复 / 删除</button>
+        </div>
+        <div class="msg" id="packMsg"></div>
+      </div>
+      <div style="min-width:0">
+        <div class="grid g-settings" id="packMeta"></div>
+        <div class="row" style="margin:10px 0 6px">
+          <button class="btn sm primary" id="savePackBtn">保存修改（存入本机浏览器）</button>
+          <button class="btn sm" id="addItemBtn">+ 新增指标</button>
+          <span class="muted" id="packReadonly"></span>
+        </div>
+        <div class="scroll" style="max-height:560px;overflow-y:auto">
+          <table class="pk-edit" id="packTable"><thead></thead><tbody></tbody></table>
+        </div>
+        <div class="hint">限值留空或填“—”表示该级别不规定限值。分级限值用半角逗号分隔，如 <span class="num">15, 15, 20, 30, 40</span>；总磷湖库限值填在“湖库限值”列。类型：max 上限 / min 下限 / range 范围（如 6~9）/ grades 分级上限 / grades-min 分级下限。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="panel-help" class="panel">
+  <div class="card std-note">
+    <h2>室内空气标准（v1.1 新增）</h2>
+    <ul>
+      <li><b>GB/T 18883-2022《室内空气质量标准》表1</b>（2023-02-01 实施，代替 GB/T 18883-2002）：用于日常居住/办公室内空气质量评价（封闭 12h，关闭净化器与新风）。甲醛 ≤0.08、苯 ≤0.03、甲苯 ≤0.20、二甲苯 ≤0.20、TVOC ≤0.60、氨 ≤0.20 mg/m³；氡 ≤300 Bq/m³（年平均，参考水平）；PM2.5 ≤0.05、PM10 ≤0.10 mg/m³；CO₂ ≤0.10%；三氯乙烯 ≤0.006、四氯乙烯 ≤0.12 mg/m³；苯并[a]芘 ≤1.0 ng/m³；细菌总数 ≤1500 CFU/m³。</li>
+      <li><b>GB 55016-2021《建筑环境通用规范》表5.1.2</b>（与 GB 50325-2020 表6.0.4 一致），Ⅰ类 / Ⅱ类：氡 150 / 150 Bq/m³；甲醛 0.07 / 0.08；氨 0.15 / 0.20；苯 0.06 / 0.09；甲苯 0.15 / 0.20；二甲苯 0.20 / 0.20；TVOC 0.45 / 0.50 mg/m³。第5.1.3条：除氡外，污染物浓度测量值均应为室内测量值扣除室外上风向空气中污染物浓度测量值（本底值）后的测量值；极限值判定采用全数值比较法。</li>
+      <li><b>HJ/T 167-2004《室内环境空气质量监测技术规范》</b>4.7.6：每次平行采样，测定值之差与平均值比较的相对偏差不得超过 20%。7.1.4：样品浓度低于分析方法最低检出限时，以 1/2 最低检出限参加平均值统计计算。</li>
+    </ul>
+    <h2 style="margin-top:14px">内置标准条款（已对照标准原文核对）</h2>
+    <ul>
+      <li><b>GB/T 8170-2008《数值修约规则与极限数值的表示和判定》</b>：拟舍弃数字的最左一位小于 5 则舍去；大于 5 则进一；等于 5 且其后有非 0 数字时进一；等于 5 且其后无数字或皆为 0 时，保留的末位为奇数则进一、为偶数则舍去（四舍六入五成双）。第 3 章：拟修约数字应在确定修约间隔或指定修约数位后一次修约获得结果，不得多次连续修约。</li>
+      <li><b>HJ 630-2011《环境监测质量管理技术导则》5.6.5.3</b>：监测结果低于方法检出限时，用“ND”表示，并注明“ND”表示未检出，同时给出方法检出限值。5.6.2.4：校准曲线相关系数只舍不入，保留到小数点后第一个非 9 数字，小数点后多于 4 个 9 时最多保留 4 位。</li>
+      <li><b>HJ 91.1-2019《污水监测技术规范》9.6.2</b>：测定结果低于分析方法检出限时，报使用的方法检出限，并加标志位“L”（例：0.05L mg/L）。<b>HJ 164-2020《地下水环境监测技术规范》9.3.4</b>：低于分析方法检出限时，报方法检出限值，并加标志位“L”。</li>
+      <li><b>HJ 442.2-2020 4.1</b>：低于检出限测试结果，用检出限数值加 L 表示；统计时未检出按 1/2 检出限参与计算。总量核算、多单体加和等场景未检出按 0 计。</li>
+      <li><b>GB 3838-2002《地表水环境质量标准》表1</b>：基本项目 I～V 类限值；总磷括号内为湖、库标准值；总氮注明“湖、库，以 N 计”。单因子评价取各项目中最差类别。</li>
+      <li><b>GB 8978-1996《污水综合排放标准》</b>：表1 第一类污染物；表4 第二类污染物（1998 年 1 月 1 日后建设的单位）一级/二级/三级限值。部分行业另有行业排放标准，不执行本标准。</li>
+      <li><b>判定原则</b>：达标判定使用修约前的原始测定值与标准限值比较，不应修约后再与标准值进行比较；原始值与修约值结论不一致时给出“修约边界提示”。</li>
+    </ul>
+    <h2 style="margin-top:14px">相关系数 r 只舍不入速查</h2>
+    <div class="row"><input type="text" id="corrIn" value="0.99987" style="max-width:160px" class="num"><button class="btn sm" id="corrBtn">按 r 规则修约</button><span id="corrOut" class="num"></span></div>
+    <h2 style="margin-top:14px">手机离线使用</h2>
+    <p>用手机浏览器打开在线版（需通过 https 访问，如 GitHub Pages），选择“添加到主屏幕”，之后即可像 App 一样全屏打开，断网也能使用。单文件版直接用浏览器打开即可离线使用。</p>
+  </div>
+</section>
+</main>
+<footer>环境监测报告批量修约与自查助手 v1.1 · 纯本地运行 · 无任何外部字体、脚本或网络请求</footer>
+<div class="toast" id="toast" role="status"></div>
+<script>
+/*__INLINE_ENGINE__*/
+</script>
+<script>
+/*__INLINE_APP__*/
+</script>
+</body>
+</html>
